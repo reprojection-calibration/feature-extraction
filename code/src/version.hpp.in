@@ -1,0 +1,7 @@
+#pragma once
+
+namespace reprojection::feature_extraction {
+
+constexpr char const* const version{"@PROJECT_VERSION@"};
+
+}  // namespace reprojection::feature_extraction
