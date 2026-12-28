@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.20)
 # the matching git tag and release. See the "Releasing" section of the README.
 project(
         feature_extraction
-        VERSION 1.1.0
+        VERSION 1.2.0
         LANGUAGES C CXX
 )
 
