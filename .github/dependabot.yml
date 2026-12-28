@@ -1,0 +1,15 @@
+# NOTE(Jack): We only use dependabot for the github actions. Our other dependencies are built from source or installed
+# with apt, which dependabot does not support.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/docker-build
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "TASK(Dependabot)"
+    groups:
+      github-actions:
+        patterns: [ "*" ]

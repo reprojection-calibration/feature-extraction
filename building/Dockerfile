@@ -1,8 +1,9 @@
-FROM ubuntu:24.04 AS configuration-stage
+FROM ubuntu:24.04@sha256:186072bba1b2f436cbb91ef2567abca677337cfc786c86e107d25b7072feef0c AS configuration-stage
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-SHELL ["/bin/bash", "-c"]
+# Note that -euo pipefail restores sanity to bash scripts. Google it!
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 WORKDIR /buildroot
 
 

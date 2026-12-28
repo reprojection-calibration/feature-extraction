@@ -1,27 +1,49 @@
-name: Docker Image CI
+name: CI
+
 on:
-  push:
-    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-jobs:
-  build:
-    name: docker-code-checks-and-build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build the code-checks-stage
-        run: docker build . --file building/Dockerfile --tag feature-extraction:code-checks --target code-checks-stage
-      - name: Build the build-stage
-        run: docker build . --file building/Dockerfile --tag feature-extraction:build --target build-stage
-  build-docs-webpage:
-    name: build-docs-webpage
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build the docs-stage
-        run: docker build . --file building/Dockerfile --tag feature-extraction:docs --target docs-stage
+  push:
+    branches: [ "main" ]
 
+# Cancel the previous run when a new commit is pushed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  code-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/docker-build
+        with:
+          cache_scope: code-checks
+          target: code-checks-stage
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/docker-build
+        with:
+          cache_scope: build
+          target: build-stage
+
+  build-docs-webpage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/docker-build
+        with:
+          cache_scope: docs
+          external_cache_scope: build
+          load: true
+          tag: feature-extraction:docs
+          target: docs-stage
       - name: Copy Doxygen directory to host
         run: |
           set -eoux pipefail
@@ -35,7 +57,7 @@ jobs:
           docker rm "${container_id}"
 
       - name: Upload docs webpage
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-webpage
           path: ${{ runner.temp }}/docs
@@ -46,7 +68,6 @@ jobs:
     needs: build-docs-webpage
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       pages: write
       id-token: write
     environment:
@@ -57,30 +78,31 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Download built webpage
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: docs-webpage
           path: ${{ runner.temp }}/website
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/website
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs:
       - build
       - build-docs-webpage
+      - code-checks
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Create release if the version is new
         env:
           GH_TOKEN: ${{ github.token }}
