@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
 
+# NOTE(Jack): This is the one place where the version is set. When a change of this version is merged to main, CI creates
+# the matching git tag and release. See the "Releasing" section of the README.
 project(
         feature_extraction
-        VERSION "0.0.0"
+        VERSION 1.2.0
         LANGUAGES C CXX
 )
 
@@ -12,6 +14,12 @@ find_package(Eigen3 REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(apriltag REQUIRED)
 
+configure_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/version.hpp.in
+        ${CMAKE_CURRENT_BINARY_DIR}/generated/version.hpp
+        @ONLY
+)
+
 set(SRC_FILES
         src/april_tag_cpp_wrapper.cpp
         src/generated_apriltag_code/tagCustom36h11.c
@@ -19,8 +27,10 @@ set(SRC_FILES
         src/target_extractors.cpp
         src/target_generators.cpp
         src/utilities.cpp
+        src/version.cpp
 )
 set(INCLUDE_DIRECTORIES
+        ${CMAKE_CURRENT_BINARY_DIR} # Generated version header file is found here
         ${OpenCV_INCLUDE_DIRS}
 )
 set(PRIVATE_LINK_LIBRARIES
@@ -61,7 +71,14 @@ install(EXPORT featureExtractionTargets
         NAMESPACE reprojection::
         DESTINATION lib/cmake/feature_extraction
 )
+
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(
+        ${CMAKE_CURRENT_BINARY_DIR}/feature_extractionConfigVersion.cmake
+        COMPATIBILITY SameMajorVersion
+)
 install(FILES
+        ${CMAKE_CURRENT_BINARY_DIR}/feature_extractionConfigVersion.cmake
         ${CMAKE_CURRENT_SOURCE_DIR}/cmake/feature_extractionConfig.cmake
         DESTINATION lib/cmake/feature_extraction
 )
@@ -77,6 +94,7 @@ set(TESTS
         src/target_generators.test.cpp
         test/target_extraction.test.cpp
         src/utilities.test.cpp
+        test/version.test.cpp
 )
 
 if (BUILD_TESTING)
@@ -105,7 +123,7 @@ if (BUILD_DOCS)
     set(DOXYGEN_ALWAYS_DETAILED_SEC YES) # Required to display the inline code when their is only a brief descriptor.
     set(DOXYGEN_HIDE_UNDOC_MEMBERS YES)
     set(DOXYGEN_HIDE_UNDOC_CLASSES YES)
-    set(DOXYGEN_HTML_OUTPUT "${PROJECT_VERSION}")
+    set(DOXYGEN_HTML_OUTPUT "html")
     set(DOXYGEN_OUTPUT_DIRECTORY "docs")
     set(DOXYGEN_WARN_IF_UNDOCUMENTED "NO")
     set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_SOURCE_DIR}/README.md")

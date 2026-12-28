@@ -30,7 +30,7 @@ jobs:
           
           container_id="$(docker create feature-extraction:docs)"
           docker cp \
-            "${container_id}:/buildroot/build-docs/docs/0.0.0/." \
+            "${container_id}:/buildroot/build-docs/docs/html/." \
             "${RUNNER_TEMP}/docs/"
           docker rm "${container_id}"
 
@@ -70,3 +70,33 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs:
+      - build
+      - build-docs-webpage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create release if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eoux pipefail
+
+          version="$(sed -nE 's/^ +VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' code/CMakeLists.txt)"
+          [[ -n "${version}" ]] || {
+            echo "No version found in code/CMakeLists.txt."
+            exit 1
+          }
+
+          tag="$(git ls-remote --tags origin "refs/tags/${version}")"
+          if [[ -n "${tag}" ]]; then
+            echo "Version ${version} is already released."
+            exit 0
+          fi
+
+          gh release create "${version}" --target "${GITHUB_SHA}" --title "${version}" --generate-notes
